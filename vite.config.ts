@@ -3,6 +3,18 @@ import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 
 export default defineConfig({
+  server: {
+    host: '0.0.0.0',
+    allowedHosts: [
+      'sagala-services.onrender.com'
+    ]
+  },
+  preview: {
+    host: '0.0.0.0',
+    allowedHosts: [
+      'sagala-services.onrender.com'
+    ]
+  },
   plugins: [
     react(),
     VitePWA({
