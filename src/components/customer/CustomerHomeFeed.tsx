@@ -1,136 +1,194 @@
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { useLanguage } from '../../context/LanguageContext';
-import { StoriesStrip } from './StoriesStrip';
 import { CategoryGrid } from './CategoryGrid';
-import { OfferCard } from './OfferCard';
-import { Sparkles, Clock, TrendingUp, Filter, Tag } from 'lucide-react';
+import { ShopCard } from './ShopCard';
+import { Store, Search, Mic, Camera, Tag, X } from 'lucide-react';
 import { PrivacyNote } from '../common/PrivacyNote';
 
 export const CustomerHomeFeed: React.FC = () => {
-  const { offers, shops, filterCategory, setFilterCategory, filterFeed, setFilterFeed } = useApp();
-  const { t } = useLanguage();
+  const {
+    shops,
+    filterCategory,
+    setFilterCategory,
+    setActiveTab,
+    searchQuery,
+    setSearchQuery
+  } = useApp();
+  const { language } = useLanguage();
+  const [isListening, setIsListening] = useState(false);
+  const [cameraMenuOpen, setCameraMenuOpen] = useState(false);
+  const recognitionRef = useRef<any>(null);
+  const voiceTimeoutRef = useRef<number | null>(null);
+  const approvedShops = shops.filter((shop) =>
+    shop.status === 'approved' &&
+    (!filterCategory || shop.category_id === filterCategory)
+  );
 
-  // Filter and sort offers:
-  // 1. Must be active
-  // 2. Filter by category if selected
-  // 3. Filter by tab ('all', 'trending', 'ending_soon')
-  // 4. Featured offers pinned first, then newest first
-  const activeOffers = offers.filter((offer) => {
-    if (!offer.is_active) return false;
+  const openSearch = () => setActiveTab('search');
 
-    // Check shop status
-    const shop = shops.find((s) => s.id === offer.shop_id);
-    if (!shop || shop.status !== 'approved') return false;
+  useEffect(() => () => {
+    if (voiceTimeoutRef.current) window.clearTimeout(voiceTimeoutRef.current);
+    recognitionRef.current?.stop();
+  }, []);
 
-    // Category filter
-    if (filterCategory && shop.category_id !== filterCategory) return false;
-
-    // Ending soon tab: less than 24h remaining
-    if (filterFeed === 'ending_soon') {
-      const diffHours = (new Date(offer.ends_at).getTime() - Date.now()) / (1000 * 60 * 60);
-      if (diffHours > 24) return false;
+  const startVoiceSearch = () => {
+    const SpeechRecognitionCtor = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+    if (!SpeechRecognitionCtor) {
+      setActiveTab('search');
+      return;
     }
 
-    // Trending tab: higher discounts or featured
-    if (filterFeed === 'trending') {
-      return (offer.discount_pct || 0) >= 20 || offer.is_featured;
-    }
+    const recognition = new SpeechRecognitionCtor();
+    recognition.lang = language === 'ta' ? 'ta-IN' : 'en-IN';
+    recognition.interimResults = true;
+    recognition.continuous = false;
+    recognitionRef.current = recognition;
+    setIsListening(true);
+    const resetTimeout = () => {
+      if (voiceTimeoutRef.current) window.clearTimeout(voiceTimeoutRef.current);
+      voiceTimeoutRef.current = window.setTimeout(() => {
+        setIsListening(false);
+        recognition.stop();
+      }, 7000);
+    };
+    resetTimeout();
+    recognition.onresult = (event: any) => {
+      const text = Array.from(event.results)
+        .map((result: any) => result[0].transcript)
+        .join('');
+      setSearchQuery(text);
+      setActiveTab('search');
+      resetTimeout();
+    };
+    recognition.onerror = () => {
+      setIsListening(false);
+      if (voiceTimeoutRef.current) window.clearTimeout(voiceTimeoutRef.current);
+    };
+    recognition.onend = () => {
+      setIsListening(false);
+      if (voiceTimeoutRef.current) window.clearTimeout(voiceTimeoutRef.current);
+    };
+    recognition.start();
+  };
 
-    return true;
-  });
+  const openCameraMenu = () => setCameraMenuOpen((open) => !open);
 
-  // Sort: Featured pinned to top, then newest
-  const sortedOffers = [...activeOffers].sort((a, b) => {
-    if (a.is_featured && !b.is_featured) return -1;
-    if (!a.is_featured && b.is_featured) return 1;
-    return new Date(b.starts_at).getTime() - new Date(a.starts_at).getTime();
-  });
+  const openGallery = () => {
+    setCameraMenuOpen(false);
+    setActiveTab('search');
+  };
 
   return (
     <div className="pb-24">
-      {/* Stories Strip: Fresh Offers Today */}
-      <StoriesStrip />
-
       {/* Main Container */}
       <div className="mx-auto max-w-7xl px-4 py-4 sm:px-6 lg:px-8">
-        {/* Category Grid Section */}
-        <CategoryGrid />
-
-        {/* Feed Header & Chips */}
-        <div className="mb-3">
-          <div className="flex items-center justify-between mb-2">
-            <h2 className="font-extrabold text-sm text-brand-deep tracking-tight flex items-center space-x-1.5">
-              <span>{t('live.feed')}</span>
-              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-ping"></span>
-            </h2>
-            <span className="text-[11px] text-slate-400 font-semibold">
-              {sortedOffers.length} {sortedOffers.length === 1 ? 'deal' : 'deals'} in Madurai
-            </span>
+        <div className="mb-4 flex items-center gap-2">
+          <div className="relative flex-1">
+            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+            <input
+              value={searchQuery}
+              onChange={(event) => setSearchQuery(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter') openSearch();
+              }}
+              placeholder={language === 'ta' ? 'பொருள் அல்லது பிராண்ட் தேடுங்கள்...' : 'Search products or brands...'}
+              className={`w-full py-3 pl-10 pr-20 rounded-2xl border text-sm bg-white shadow-sm outline-none transition-all ${
+                isListening
+                  ? 'border-rose-500 ring-4 ring-rose-100 text-rose-700'
+                  : 'border-slate-200 focus:border-brand-primary/40'
+              }`}
+            />
+            {searchQuery && (
+              <button
+                onClick={() => setSearchQuery('')}
+                className="absolute right-16 top-1/2 -translate-y-1/2 p-1 text-slate-400"
+                aria-label="Clear search"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            )}
+            <button
+              onClick={startVoiceSearch}
+              className={`absolute right-9 top-1/2 -translate-y-1/2 p-1.5 rounded-lg ${
+                isListening ? 'bg-rose-600 text-white animate-pulse shadow-[0_0_14px_rgba(244,63,94,0.8)]' : 'text-rose-500'
+              }`}
+              aria-label="Voice search"
+            >
+              <Mic className="w-4 h-4" />
+            </button>
+            <div className="absolute right-2.5 top-1/2 -translate-y-1/2">
+              <button
+                onClick={openCameraMenu}
+                className="p-1.5 rounded-lg text-brand-primary"
+                aria-label="Camera or gallery search"
+              >
+                <Camera className="w-4 h-4" />
+              </button>
+              {cameraMenuOpen && (
+                <div className="absolute right-0 top-9 z-40 w-36 rounded-xl border border-slate-200 bg-white p-1.5 shadow-xl">
+                  <button
+                    onClick={openSearch}
+                    className="w-full px-3 py-2 rounded-lg text-left text-xs font-bold text-slate-700 hover:bg-slate-50"
+                  >
+                    Camera
+                  </button>
+                  <button
+                    onClick={openGallery}
+                    className="w-full px-3 py-2 rounded-lg text-left text-xs font-bold text-slate-700 hover:bg-slate-50"
+                  >
+                    Gallery
+                  </button>
+                </div>
+              )}
+            </div>
           </div>
-
-          {/* Chips: All, Trending, Ending Soon */}
-          <div className="flex space-x-2 overflow-x-auto no-scrollbar">
-            <button
-              onClick={() => setFilterFeed('all')}
-              className={`px-3 py-1.5 rounded-xl font-bold text-xs transition-all flex items-center space-x-1 flex-shrink-0 ${
-                filterFeed === 'all'
-                  ? 'bg-brand-primary text-white shadow-sm'
-                  : 'bg-white text-slate-600 border border-slate-200/80 hover:bg-slate-50'
-              }`}
-            >
-              <span>{t('feed.tab.all')}</span>
-            </button>
-
-            <button
-              onClick={() => setFilterFeed('trending')}
-              className={`px-3 py-1.5 rounded-xl font-bold text-xs transition-all flex items-center space-x-1 flex-shrink-0 ${
-                filterFeed === 'trending'
-                  ? 'bg-brand-accent text-white shadow-sm'
-                  : 'bg-white text-slate-600 border border-slate-200/80 hover:bg-slate-50'
-              }`}
-            >
-              <TrendingUp className="w-3.5 h-3.5" />
-              <span>{t('feed.tab.trending')}</span>
-            </button>
-
-            <button
-              onClick={() => setFilterFeed('ending_soon')}
-              className={`px-3 py-1.5 rounded-xl font-bold text-xs transition-all flex items-center space-x-1 flex-shrink-0 ${
-                filterFeed === 'ending_soon'
-                  ? 'bg-rose-500 text-white shadow-sm'
-                  : 'bg-white text-slate-600 border border-slate-200/80 hover:bg-slate-50'
-              }`}
-            >
-              <Clock className="w-3.5 h-3.5" />
-              <span>{t('feed.tab.ending_soon')}</span>
-            </button>
-          </div>
+          <button
+            onClick={() => setActiveTab('offers')}
+            className="hidden sm:flex flex-shrink-0 px-3 py-3 rounded-2xl bg-brand-accent text-white text-xs font-extrabold items-center gap-1.5 shadow-sm"
+          >
+            <Tag className="w-4 h-4" />
+            See All Offers
+          </button>
         </div>
 
-        {/* Vertical Offers List */}
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-          {sortedOffers.length === 0 ? (
-            <div className="bg-white rounded-2xl p-8 text-center text-slate-400 border border-slate-100 shadow-sm">
-              <Tag className="w-8 h-8 mx-auto mb-2 opacity-40 text-slate-400" />
-              <p className="text-xs font-semibold text-slate-600 mb-1">{t('feed.empty')}</p>
-              <p className="text-[11px] text-slate-400 mb-3">
-                Try selecting "All Offers" or removing category filters.
-              </p>
-              <button
-                onClick={() => {
-                  setFilterFeed('all');
-                  setFilterCategory(null);
-                }}
-                className="px-3 py-1.5 bg-brand-light text-brand-primary font-bold text-xs rounded-xl"
-              >
-                Reset Filters
-              </button>
+        <button
+          onClick={() => setActiveTab('offers')}
+          className="sm:hidden mb-3 w-full py-2.5 rounded-xl bg-brand-accent text-white text-xs font-extrabold flex items-center justify-center gap-1.5"
+        >
+          <Tag className="w-4 h-4" />
+          See All Offers
+        </button>
+
+        <CategoryGrid />
+        {filterCategory && (
+          <button
+            onClick={() => setFilterCategory(null)}
+            className="mb-3 text-xs font-bold text-brand-primary"
+          >
+            Clear category filter
+          </button>
+        )}
+
+        <section>
+          <div className="flex items-center justify-between mb-2">
+            <h2 className="font-extrabold text-sm text-brand-deep flex items-center gap-1.5">
+              <Store className="w-4 h-4 text-brand-primary" />
+              Available Shops
+            </h2>
+            <span className="text-[11px] text-slate-400 font-semibold">{approvedShops.length} shops</span>
+          </div>
+          {approvedShops.length === 0 ? (
+            <div className="bg-white rounded-2xl p-8 text-center border border-slate-100">
+              <Store className="w-8 h-8 mx-auto text-slate-300 mb-2" />
+              <p className="text-xs text-slate-500">No shops found in this category.</p>
             </div>
           ) : (
-            sortedOffers.map((offer) => <OfferCard key={offer.id} offer={offer} />)
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+              {approvedShops.map((shop) => <ShopCard key={shop.id} shop={shop} />)}
+            </div>
           )}
-        </div>
+        </section>
 
         {/* Privacy transparent tracking note */}
         <PrivacyNote />

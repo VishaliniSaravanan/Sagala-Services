@@ -39,9 +39,9 @@ export function formatTimeLeft(endsAt: string): { label: string; isEndingSoon: b
   };
 }
 
-export function getWhatsAppShareUrl(offerTitle: string, shopName: string, couponCode: string): string {
+export function getWhatsAppShareUrl(offerTitle: string, shopName: string, couponCode?: string): string {
   const text = encodeURIComponent(
-    `🔥 Super Offer on SAGALA SERVICE!\n\n${offerTitle}\nat *${shopName}*, Madurai.\nUse Coupon Code: *${couponCode}* at billing.\n\nView offer: ${window.location.origin}`
+    `🔥 Super Offer on SAGALA SERVICE!\n\n${offerTitle}\nat *${shopName}*, Madurai.\n\nView offer: ${window.location.origin}`
   );
   return `https://api.whatsapp.com/send?text=${text}`;
 }

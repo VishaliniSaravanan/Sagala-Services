@@ -37,7 +37,7 @@ export const FavouritesView: React.FC = () => {
             onClick={() => setActiveTab('home')}
             className="px-4 py-2 bg-brand-primary text-white text-xs font-bold rounded-xl shadow-sm hover:bg-brand-deep transition-all"
           >
-            Explore Madurai Offers
+            Explore Madurai Shops
           </button>
         </div>
       ) : (

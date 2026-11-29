@@ -8,11 +8,10 @@ import {
   MapPin,
   Share2,
   Clock,
-  Copy,
-  Check,
   Scale,
   Sparkles,
-  Tag
+  Tag,
+  ShoppingCart
 } from 'lucide-react';
 import {
   formatINR,
@@ -22,33 +21,20 @@ import {
   getWhatsAppShareUrl
 } from '../../lib/utils';
 import { trackEvent } from '../../lib/eventTracker';
-import confetti from 'canvas-confetti';
 
 interface OfferCardProps {
   offer: Offer;
 }
 
 export const OfferCard: React.FC<OfferCardProps> = ({ offer }) => {
-  const { shops, localities, products, setSelectedShopId, setActiveTab, addToCompare } = useApp();
+  const { shops, localities, products, variants, setSelectedShopId, setActiveTab, addToCompare, addToCart } = useApp();
   const { t } = useLanguage();
-  const [copied, setCopied] = useState<boolean>(false);
 
   const shop = shops.find((s) => s.id === offer.shop_id);
   const locality = shop ? localities.find((l) => l.id === shop.locality_id) : null;
   const product = offer.product_id ? products.find((p) => p.id === offer.product_id) : null;
   const timeLeft = formatTimeLeft(offer.ends_at);
 
-  const handleCopyCoupon = (e: React.MouseEvent) => {
-    e.stopPropagation();
-    navigator.clipboard.writeText(offer.coupon_code);
-    setCopied(true);
-    confetti({
-      particleCount: 30,
-      spread: 60,
-      origin: { y: 0.8 }
-    });
-    setTimeout(() => setCopied(false), 2500);
-  };
 
   const handleShopClick = () => {
     if (shop) {
@@ -108,7 +94,7 @@ export const OfferCard: React.FC<OfferCardProps> = ({ offer }) => {
         shopId: shop.id,
         offerId: offer.id
       });
-      const url = getWhatsAppShareUrl(offer.title, shop.name, offer.coupon_code);
+      const url = getWhatsAppShareUrl(offer.title, shop.name);
       window.open(url, '_blank');
     }
   };
@@ -217,6 +203,12 @@ export const OfferCard: React.FC<OfferCardProps> = ({ offer }) => {
         <p className="text-xs text-slate-600 line-clamp-2 mb-3 leading-relaxed">
           {offer.description}
         </p>
+        {(offer.minimum_purchase_amount || offer.eligibility_conditions) && (
+          <p className="text-[10px] text-amber-800 bg-amber-50 border border-amber-100 rounded-lg px-2 py-1.5 mb-3">
+            {offer.minimum_purchase_amount ? `Minimum purchase: ${formatINR(offer.minimum_purchase_amount)}. ` : ''}
+            {offer.eligibility_conditions || 'Eligibility conditions must be confirmed by the shop.'}
+          </p>
+        )}
 
         {/* Pricing */}
         <div className="flex items-baseline space-x-2 mb-3">
@@ -235,33 +227,21 @@ export const OfferCard: React.FC<OfferCardProps> = ({ offer }) => {
           )}
         </div>
 
-        {/* Coupon Code Section (Sales Boost Engine) */}
-        <div
-          onClick={handleCopyCoupon}
-          className="bg-brand-light/60 hover:bg-brand-light border border-blue-200/80 rounded-xl p-2.5 mb-3 flex items-center justify-between cursor-pointer transition-all active:scale-[0.99]"
-        >
-          <div className="flex items-center space-x-2">
-            <span className="text-[10px] uppercase font-bold text-brand-primary tracking-wider">
-              Coupon Code:
-            </span>
-            <span className="font-mono font-black text-sm text-brand-deep tracking-wider px-1.5 py-0.5 rounded bg-white border border-blue-200">
-              {offer.coupon_code}
-            </span>
-          </div>
-          <button className="text-xs font-bold text-brand-primary flex items-center space-x-1">
-            {copied ? (
-              <>
-                <Check className="w-3.5 h-3.5 text-emerald-600" />
-                <span className="text-emerald-600">{t('feed.code_copied')}</span>
-              </>
-            ) : (
-              <>
-                <Copy className="w-3.5 h-3.5" />
-                <span>{t('feed.copy_code')}</span>
-              </>
-            )}
+
+        {product && (
+          <button
+            onClick={(e) => {
+              e.stopPropagation();
+              const productVariants = variants.filter((v) => v.product_id === product.id && v.in_stock);
+              const cheapest = productVariants.sort((a, b) => a.price - b.price)[0];
+              if (cheapest) addToCart(product.id, cheapest.id);
+            }}
+            className="w-full mb-3 py-2 rounded-xl bg-brand-primary hover:bg-brand-deep text-white text-xs font-bold flex items-center justify-center space-x-1.5"
+          >
+            <ShoppingCart className="w-3.5 h-3.5" />
+            <span>Add cheapest variety to cart</span>
           </button>
-        </div>
+        )}
 
         {/* Action Buttons: Call, WhatsApp, Directions */}
         <div className="grid grid-cols-3 gap-2">

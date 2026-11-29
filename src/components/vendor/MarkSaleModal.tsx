@@ -11,8 +11,8 @@ interface MarkSaleModalProps {
 
 export const MarkSaleModal: React.FC<MarkSaleModalProps> = ({ isOpen, onClose }) => {
   const { markSale, currentVendorShopId, offers } = useApp();
-  const [couponCode, setCouponCode] = useState('');
   const [amount, setAmount] = useState('');
+  const [selectedOfferId, setSelectedOfferId] = useState('');
   const [resultMessage, setResultMessage] = useState<{ success: boolean; text: string } | null>(null);
 
   if (!isOpen) return null;
@@ -21,9 +21,10 @@ export const MarkSaleModal: React.FC<MarkSaleModalProps> = ({ isOpen, onClose })
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!couponCode.trim()) return;
+    const selectedOffer = currentShopOffers.find((offer) => offer.id === selectedOfferId);
+    if (!selectedOffer) return;
 
-    const res = markSale(couponCode, parseFloat(amount) || 0);
+    const res = markSale(selectedOffer.coupon_code, parseFloat(amount) || 0);
     setResultMessage({ success: res.success, text: res.message });
 
     if (res.success) {
@@ -34,8 +35,8 @@ export const MarkSaleModal: React.FC<MarkSaleModalProps> = ({ isOpen, onClose })
       });
       setTimeout(() => {
         onClose();
-        setCouponCode('');
         setAmount('');
+        setSelectedOfferId('');
         setResultMessage(null);
       }, 1800);
     }
@@ -50,9 +51,7 @@ export const MarkSaleModal: React.FC<MarkSaleModalProps> = ({ isOpen, onClose })
               <Sparkles className="w-4 h-4 text-brand-accent" />
               <span>Mark Confirmed Sale</span>
             </h3>
-            <p className="text-xs text-slate-500">
-              Enter customer's SAGALA coupon code at checkout
-            </p>
+            <p className="text-xs text-slate-500">Record a confirmed sale</p>
           </div>
           <button onClick={onClose} className="p-1.5 rounded-full hover:bg-slate-100 text-slate-400">
             <X className="w-5 h-5" />
@@ -78,20 +77,22 @@ export const MarkSaleModal: React.FC<MarkSaleModalProps> = ({ isOpen, onClose })
         )}
 
         <form onSubmit={handleSubmit} className="space-y-3.5">
-          <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1">
-              Customer Coupon Code (e.g. SGL-4821) *
-            </label>
-            <input
-              type="text"
-              required
-              value={couponCode}
-              onChange={(e) => setCouponCode(e.target.value.toUpperCase())}
-              placeholder="SGL-XXXX"
-              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 font-mono font-bold text-base tracking-wider focus:outline-none focus:ring-2 focus:ring-brand-primary"
-            />
-          </div>
-
+          {currentShopOffers.length > 0 && (
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1">Select Offer</label>
+              <select
+                required
+                value={selectedOfferId}
+                onChange={(event) => setSelectedOfferId(event.target.value)}
+                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-brand-primary"
+              >
+                <option value="">Choose an offer</option>
+                {currentShopOffers.map((offer) => (
+                  <option key={offer.id} value={offer.id}>{offer.title}</option>
+                ))}
+              </select>
+            </div>
+          )}
           <div>
             <label className="block text-xs font-bold text-slate-700 mb-1">
               Sale Bill Amount (Optional, ₹)
@@ -106,29 +107,6 @@ export const MarkSaleModal: React.FC<MarkSaleModalProps> = ({ isOpen, onClose })
             />
           </div>
 
-          {/* Quick Click Coupons from this shop */}
-          {currentShopOffers.length > 0 && (
-            <div className="bg-slate-50 p-2.5 rounded-xl border border-slate-100">
-              <span className="text-[10px] font-bold text-slate-500 uppercase block mb-1">
-                Active shop coupon codes:
-              </span>
-              <div className="flex flex-wrap gap-1.5">
-                {currentShopOffers.map((o) => (
-                  <button
-                    key={o.id}
-                    type="button"
-                    onClick={() => {
-                      setCouponCode(o.coupon_code);
-                      setAmount(o.offer_price.toString());
-                    }}
-                    className="text-[11px] font-mono font-bold px-2 py-0.5 rounded bg-white border border-slate-200 text-brand-primary hover:border-brand-primary"
-                  >
-                    {o.coupon_code} ({formatINR(o.offer_price)})
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
 
           <div className="pt-2">
             <button

@@ -10,12 +10,16 @@ interface ShopCardProps {
 }
 
 export const ShopCard: React.FC<ShopCardProps> = ({ shop }) => {
-  const { setSelectedShopId, setActiveTab, localities, offers, isFavourite, toggleFavourite } = useApp();
+  const { setSelectedShopId, setActiveTab, localities, categories, products, offers, isFavourite, toggleFavourite } = useApp();
   const { t } = useLanguage();
 
   const locality = localities.find((l) => l.id === shop.locality_id);
   const activeOffers = offers.filter((o) => o.shop_id === shop.id && o.is_active);
   const isFav = isFavourite(shop.id);
+  const category = categories.find((c) => c.id === shop.category_id);
+  const popularProducts = products
+    .filter((product) => product.shop_id === shop.id)
+    .slice(0, 3);
 
   const handleOpenShop = () => {
     trackEvent({
@@ -29,7 +33,7 @@ export const ShopCard: React.FC<ShopCardProps> = ({ shop }) => {
   return (
     <div
       onClick={handleOpenShop}
-      className="bg-white rounded-2xl border border-slate-100 shadow-card hover:shadow-soft transition-all duration-200 overflow-hidden cursor-pointer mb-3 group"
+      className="bg-white rounded-2xl border border-slate-100 shadow-card hover:shadow-soft transition-all duration-200 overflow-hidden cursor-pointer mb-3 group min-w-0"
     >
       {/* Banner */}
       <div className="relative aspect-[21/9] overflow-hidden bg-slate-100">
@@ -63,27 +67,41 @@ export const ShopCard: React.FC<ShopCardProps> = ({ shop }) => {
 
       {/* Info Row */}
       <div className="p-3.5 flex items-center justify-between">
-        <div className="flex items-center space-x-3">
+        <div className="flex items-center space-x-3 min-w-0">
           <img
             src={shop.logo_url}
             alt={shop.name}
             className="w-11 h-11 rounded-xl object-cover border border-slate-100 shadow-xs"
+            loading="lazy"
           />
-          <div>
-            <h4 className="font-bold text-xs text-brand-deep flex items-center space-x-1">
-              <span>{shop.name}</span>
+          <div className="min-w-0">
+            <h4 className="font-bold text-xs text-brand-deep flex items-start space-x-1 leading-tight">
+              <span className="line-clamp-2 break-words">{shop.name}</span>
               {shop.is_verified && <CheckCircle2 className="w-3.5 h-3.5 text-blue-600 flex-shrink-0" />}
             </h4>
-            <div className="flex items-center space-x-2 text-[11px] text-slate-500 mt-0.5">
-              <span className="flex items-center space-x-1">
+            <div className="flex items-center gap-2 text-[11px] text-slate-500 mt-0.5 min-w-0">
+              <span className="flex items-center gap-1 min-w-0">
                 <Clock className="w-3 h-3 text-slate-400" />
-                <span>{shop.timings.split('(')[0]}</span>
+                <span className="truncate">{shop.timings.split('(')[0]}</span>
               </span>
             </div>
           </div>
+          <div className="px-3.5 pb-3.5">
+            <p className="text-[10px] font-bold uppercase tracking-wide text-brand-primary mb-1">
+              {category?.name_en || 'Madurai Shop'}
+            </p>
+            {popularProducts.length > 0 ? (
+              <p className="text-[11px] text-slate-500 leading-relaxed">
+                Popular: {popularProducts.map((product) => product.name).join(' • ')}
+              </p>
+            ) : (
+              <p className="text-[11px] text-slate-500 leading-relaxed">
+                Browse this shop for available products and varieties.
+              </p>
+            )}
+          </div>
         </div>
-
-        <div className="flex flex-col items-end">
+        <div className="flex flex-col items-end flex-shrink-0 ml-2">
           <span className="bg-amber-100 text-amber-900 text-[10px] font-extrabold px-2 py-0.5 rounded-full mb-1">
             {activeOffers.length} {activeOffers.length === 1 ? 'Offer' : 'Offers'}
           </span>

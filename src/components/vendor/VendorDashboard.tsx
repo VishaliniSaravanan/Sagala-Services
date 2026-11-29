@@ -67,16 +67,16 @@ export const VendorDashboard: React.FC = () => {
   return (
     <div className="mx-auto max-w-7xl px-4 py-5 pb-24 sm:px-6 lg:px-8 space-y-5">
       {/* Top Shop Selector & Status Bar */}
-      <div className="bg-white rounded-2xl p-4 border border-slate-100 shadow-card flex items-center justify-between">
-        <div className="flex items-center space-x-3">
+      <div className="bg-white rounded-2xl p-4 border border-slate-100 shadow-card flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex items-center space-x-3 min-w-0">
           <img
             src={currentShop?.logo_url}
             alt={currentShop?.name}
             className="w-12 h-12 rounded-xl object-cover border border-slate-100"
           />
-          <div>
-            <div className="flex items-center space-x-1.5">
-              <h2 className="font-extrabold text-sm text-brand-deep leading-tight">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
+              <h2 className="font-extrabold text-sm text-brand-deep leading-tight break-words">
                 {currentShop?.name}
               </h2>
               {currentShop?.status === 'approved' ? (
@@ -91,16 +91,16 @@ export const VendorDashboard: React.FC = () => {
                 </span>
               )}
             </div>
-            <p className="text-[11px] text-slate-500 mt-0.5">{currentShop?.address}</p>
+            <p className="text-[11px] text-slate-500 mt-0.5 break-words">{currentShop?.address}</p>
           </div>
         </div>
 
         {/* Demo Shop Switcher */}
-        <div className="flex items-center space-x-1">
+        <div className="flex items-center gap-2 w-full min-w-0 sm:w-auto sm:flex-shrink-0">
           <select
             value={currentShop?.id}
             onChange={(e) => setCurrentVendorShopId(e.target.value)}
-            className="text-xs font-semibold bg-slate-50 border border-slate-200 rounded-lg p-1.5 text-slate-700 focus:outline-none"
+            className="w-full min-w-0 sm:w-auto sm:max-w-[220px] text-xs font-semibold bg-slate-50 border border-slate-200 rounded-lg p-1.5 text-slate-700 focus:outline-none"
             title="Switch Vendor Shop Profile for Testing"
           >
             {shops.map((s) => (
@@ -271,9 +271,6 @@ export const VendorDashboard: React.FC = () => {
                             {formatINR(offer.old_price)}
                           </span>
                         )}
-                        <span className="font-mono text-[10px] font-bold text-brand-accent bg-amber-50 px-1 rounded border border-amber-200">
-                          {offer.coupon_code}
-                        </span>
                       </div>
                     </div>
                   </div>

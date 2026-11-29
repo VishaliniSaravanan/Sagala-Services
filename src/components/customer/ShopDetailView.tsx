@@ -11,7 +11,8 @@ import {
   Heart,
   CheckCircle2,
   Tag,
-  Scale
+  Scale,
+  ShoppingCart
 } from 'lucide-react';
 import {
   formatINR,
@@ -34,11 +35,12 @@ export const ShopDetailView: React.FC = () => {
     offers,
     isFavourite,
     toggleFavourite,
-    addToCompare
+    addToCompare,
+    addToCart
   } = useApp();
   const { t, language } = useLanguage();
 
-  const [activeTab, setShopTab] = useState<'offers' | 'products'>('offers');
+  const [activeTab, setShopTab] = useState<'offers' | 'products'>('products');
 
   const shop = shops.find((s) => s.id === selectedShopId);
   if (!shop) {
@@ -266,10 +268,20 @@ export const ShopDetailView: React.FC = () => {
                             className="flex justify-between items-center text-xs py-0.5"
                           >
                             <span className="text-slate-700 font-medium">{variant.label}</span>
-                            <div className="flex items-center space-x-2">
+                            <div className="flex items-center space-x-1.5">
                               <span className="font-bold text-brand-deep">
                                 {formatINR(variant.price)}
                               </span>
+                              {variant.in_stock && (
+                                <button
+                                  onClick={() => addToCart(prod.id, variant.id)}
+                                  className="p-1.5 rounded-lg bg-brand-primary text-white hover:bg-brand-deep"
+                                  title={`Add ${variant.label} to cart`}
+                                  aria-label={`Add ${variant.label} to cart`}
+                                >
+                                  <ShoppingCart className="w-3 h-3" />
+                                </button>
+                              )}
                               <span
                                 className={`text-[9px] font-bold px-1.5 py-0.2 rounded ${
                                   variant.in_stock
@@ -286,13 +298,24 @@ export const ShopDetailView: React.FC = () => {
                     )}
 
                     {/* Add to compare button */}
-                    <button
-                      onClick={() => addToCompare({ ...prod, variants: prodVariants })}
-                      className="w-full py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold flex items-center justify-center space-x-1"
-                    >
-                      <Scale className="w-3.5 h-3.5 text-brand-primary" />
-                      <span>{t('action.compare')} this product</span>
-                    </button>
+                    <div className="grid grid-cols-2 gap-2">
+                      {prodVariants.length === 0 && (
+                        <button
+                          onClick={() => addToCart(prod.id, '')}
+                          className="py-1.5 rounded-lg bg-brand-primary text-white text-xs font-semibold flex items-center justify-center space-x-1"
+                        >
+                          <ShoppingCart className="w-3.5 h-3.5" />
+                          <span>Add to Cart</span>
+                        </button>
+                      )}
+                      <button
+                        onClick={() => addToCompare({ ...prod, variants: prodVariants })}
+                        className="py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold flex items-center justify-center space-x-1"
+                      >
+                        <Scale className="w-3.5 h-3.5 text-brand-primary" />
+                        <span>{t('action.compare')}</span>
+                      </button>
+                    </div>
                   </div>
                 );
               })

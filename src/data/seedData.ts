@@ -132,6 +132,22 @@ export const INITIAL_CATEGORIES: Category[] = [
     icon: 'FlaskConical',
     group: 'Construction & Industry',
     sort_order: 15
+  },
+  {
+    id: 'cat-beauty',
+    name_en: 'Beauty & Personal Care',
+    name_ta: 'அழகு & தனிநபர் பராமரிப்பு',
+    icon: 'Sparkles',
+    group: 'Lifestyle',
+    sort_order: 16
+  },
+  {
+    id: 'cat-accessories',
+    name_en: 'Accessories',
+    name_ta: 'துணைப்பொருட்கள்',
+    icon: 'ShoppingBag',
+    group: 'Lifestyle',
+    sort_order: 17
   }
 ];
 

@@ -19,7 +19,8 @@ import {
   FlaskConical,
   Grid,
   ChevronDown,
-  ChevronUp
+  ChevronUp,
+  Tag
 } from 'lucide-react';
 import { Category } from '../../types';
 
@@ -102,12 +103,12 @@ export const CategoryGrid: React.FC = () => {
 
   return (
     <div className="bg-white rounded-2xl p-4 border border-slate-100 shadow-card mb-4">
-      <div className="flex items-center justify-between mb-2.5">
-        <div className="flex items-center space-x-1.5">
+      <div className="flex items-center justify-between mb-2.5 gap-2">
+        <div className="flex items-center space-x-1.5 min-w-0">
           <h3 className="font-extrabold text-sm text-brand-deep tracking-tight">
             {language === 'ta' ? 'பிரிவுகள்' : 'Explore Categories'}
           </h3>
-          <span className="text-[10px] bg-blue-100 text-brand-primary font-bold px-1.5 py-0.2 rounded-full">
+          <span className="hidden sm:inline text-[10px] bg-blue-100 text-brand-primary font-bold px-1.5 py-0.2 rounded-full">
             {categories.length}
           </span>
         </div>
@@ -156,7 +157,7 @@ export const CategoryGrid: React.FC = () => {
       </div>
 
       {/* Grid of Categories */}
-      <div className="grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-6 xl:grid-cols-8 gap-2.5">
+      <div className="grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-6 xl:grid-cols-8 gap-2.5 min-w-0">
         {displayedCategories.map((cat: Category) => {
           const isSelected = filterCategory === cat.id;
           const catOffers = offers.filter((o) => {

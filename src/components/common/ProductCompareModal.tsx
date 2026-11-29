@@ -1,12 +1,12 @@
 import React from 'react';
 import { useApp } from '../../context/AppContext';
 import { useLanguage } from '../../context/LanguageContext';
-import { X, Phone, MessageCircle, MapPin, CheckCircle2 } from 'lucide-react';
+import { X, Phone, MessageCircle, MapPin, CheckCircle2, ShoppingCart } from 'lucide-react';
 import { formatINR, getGoogleMapsUrl, getShopWhatsAppDirectUrl } from '../../lib/utils';
 import { trackEvent } from '../../lib/eventTracker';
 
 export const ProductCompareModal: React.FC = () => {
-  const { compareProducts, removeFromCompare, clearCompare, isCompareOpen, setIsCompareOpen, shops, offers } = useApp();
+  const { compareProducts, removeFromCompare, clearCompare, isCompareOpen, setIsCompareOpen, shops, offers, addToCart } = useApp();
   const { t } = useLanguage();
 
   if (!isCompareOpen || compareProducts.length === 0) return null;
@@ -116,11 +116,23 @@ export const ProductCompareModal: React.FC = () => {
                       <div className="mb-3 p-2 rounded-xl bg-amber-50 border border-amber-200/70 text-[11px]">
                         <div className="font-bold text-amber-900 line-clamp-1">{relatedOffer.title}</div>
                         <div className="text-amber-700 text-[10px] mt-0.5 font-mono">
-                          Coupon: {relatedOffer.coupon_code}
                         </div>
                       </div>
                     )}
                   </div>
+
+                  {product.variants && product.variants.length > 0 && (
+                    <button
+                      onClick={() => {
+                        const cheapest = [...product.variants!].sort((a, b) => a.price - b.price).find((v) => v.in_stock);
+                        if (cheapest) addToCart(product.id, cheapest.id);
+                      }}
+                      className="w-full mb-2 py-1.5 rounded-lg bg-brand-primary hover:bg-brand-deep text-white text-xs font-bold flex items-center justify-center space-x-1"
+                    >
+                      <ShoppingCart className="w-3.5 h-3.5" />
+                      <span>Add cheapest to cart</span>
+                    </button>
+                  )}
 
                   {/* Contact Shop CTA */}
                   {shop && (

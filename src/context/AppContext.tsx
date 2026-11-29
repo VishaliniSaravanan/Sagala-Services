@@ -9,6 +9,7 @@ import {
   Variant,
   Offer,
   Sale,
+  CartItem,
   AnalyticsEvent,
   VendorAnalytics
 } from '../types';
@@ -60,6 +61,14 @@ interface AppContextType {
   favourites: string[];
   toggleFavourite: (shopId: string) => void;
   isFavourite: (shopId: string) => boolean;
+
+  // Shopping Cart
+  cart: CartItem[];
+  cartCount: number;
+  addToCart: (productId: string, variantId: string) => void;
+  updateCartQuantity: (key: string, quantity: number) => void;
+  removeFromCart: (key: string) => void;
+  clearCart: () => void;
 
   // Product Comparison (up to 3 products)
   compareProducts: Product[];
@@ -193,6 +202,18 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return saved ? JSON.parse(saved) : ['shop-1', 'shop-2'];
   });
 
+  const [cart, setCart] = useState<CartItem[]>(() => {
+    const saved = localStorage.getItem('sagala_cart');
+    if (!saved) return [];
+    try {
+      const parsed = JSON.parse(saved);
+      return Array.isArray(parsed) ? parsed : [];
+    } catch (e) {
+      return [];
+    }
+  });
+  const cartCount = cart.reduce((total, item) => total + item.quantity, 0);
+
   // Compare Drawer State
   const [compareProducts, setCompareProducts] = useState<Product[]>([]);
   const [isCompareOpen, setIsCompareOpen] = useState<boolean>(false);
@@ -237,6 +258,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   useEffect(() => {
     localStorage.setItem('sagala_favs', JSON.stringify(favourites));
   }, [favourites]);
+
+  useEffect(() => {
+    localStorage.setItem('sagala_cart', JSON.stringify(cart));
+  }, [cart]);
 
   // Event Listener for First-Party Analytics Event Dispatch
   useEffect(() => {
@@ -310,6 +335,35 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const isFavourite = (shopId: string) => favourites.includes(shopId);
+
+  const addToCart = (productId: string, variantId: string) => {
+    const key = `${productId}:${variantId}`;
+    setCart((prev) => {
+      const existing = prev.find((item) => item.key === key);
+      if (existing) {
+        return prev.map((item) =>
+          item.key === key ? { ...item, quantity: item.quantity + 1 } : item
+        );
+      }
+      return [...prev, { key, product_id: productId, variant_id: variantId, quantity: 1 }];
+    });
+  };
+
+  const updateCartQuantity = (key: string, quantity: number) => {
+    if (quantity < 1) {
+      setCart((prev) => prev.filter((item) => item.key !== key));
+      return;
+    }
+    setCart((prev) =>
+      prev.map((item) => (item.key === key ? { ...item, quantity } : item))
+    );
+  };
+
+  const removeFromCart = (key: string) => {
+    setCart((prev) => prev.filter((item) => item.key !== key));
+  };
+
+  const clearCart = () => setCart([]);
 
   // Product Comparison (max 3)
   const addToCompare = (product: Product) => {
@@ -591,6 +645,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         favourites,
         toggleFavourite,
         isFavourite,
+        cart,
+        cartCount,
+        addToCart,
+        updateCartQuantity,
+        removeFromCart,
+        clearCart,
         compareProducts,
         addToCompare,
         removeFromCompare,

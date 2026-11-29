@@ -14,6 +14,8 @@ import { VendorDashboard } from './components/vendor/VendorDashboard';
 import { AdminDashboard } from './components/admin/AdminDashboard';
 import { CategoryGrid } from './components/customer/CategoryGrid';
 import { ShopCard } from './components/customer/ShopCard';
+import { CartView } from './components/customer/CartView';
+import { OffersView } from './components/customer/OffersView';
 
 const MainLayout: React.FC = () => {
   const { activeTab, selectedShopId, shops, filterCategory } = useApp();
@@ -59,6 +61,12 @@ const MainLayout: React.FC = () => {
       case 'favourites':
         return <FavouritesView />;
 
+      case 'cart':
+        return <CartView />;
+
+      case 'offers':
+        return <OffersView />;
+
       case 'vendor_dashboard':
         return <VendorDashboard />;
 
@@ -74,8 +82,8 @@ const MainLayout: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-[#F7F3EC] flex justify-center">
-      <div className="w-full lg:w-[calc(100%-6rem)] lg:ml-24 bg-[#FDFBF7] min-h-screen shadow-2xl relative flex flex-col border-x border-[#182B49]/10">
+    <div className="min-h-screen w-full overflow-x-hidden bg-[#F7F3EC] flex justify-center">
+      <div className="w-full max-w-full lg:w-[calc(100%-6rem)] lg:ml-24 bg-[#FDFBF7] min-h-screen overflow-x-hidden shadow-2xl relative flex flex-col border-x border-[#182B49]/10">
         <Header />
         <PwaInstallPrompt />
         <main className="flex-1 overflow-y-auto">{renderContent()}</main>

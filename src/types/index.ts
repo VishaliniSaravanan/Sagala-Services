@@ -86,6 +86,9 @@ export interface Offer {
   is_active: boolean;
   is_featured: boolean;
   created_at?: string;
+  minimum_purchase_amount?: number;
+  eligible_category_ids?: string[];
+  eligibility_conditions?: string;
   // Hydrated helper properties
   shop?: Shop;
   product?: Product;
@@ -115,6 +118,13 @@ export interface Sale {
   coupon_code: string;
   amount: number;
   confirmed_at: string;
+}
+
+export interface CartItem {
+  key: string;
+  product_id: string;
+  variant_id: string;
+  quantity: number;
 }
 
 export interface UserProfile {

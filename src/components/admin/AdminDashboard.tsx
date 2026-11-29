@@ -341,9 +341,7 @@ export const AdminDashboard: React.FC = () => {
                   />
                   <div className="min-w-0">
                     <h4 className="font-bold text-xs text-slate-800 truncate">{offer.title}</h4>
-                    <p className="text-[10px] text-slate-500">
-                      {sh?.name} • Coupon: <span className="font-mono font-bold">{offer.coupon_code}</span>
-                    </p>
+                    <p className="text-[10px] text-slate-500">{sh?.name}</p>
                   </div>
                 </div>
 
