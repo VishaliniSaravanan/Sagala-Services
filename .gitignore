@@ -7,24 +7,40 @@ yarn-error.log*
 pnpm-debug.log*
 lerna-debug.log*
 
-node_modules
-dist
-dist-ssr
+# Dependencies & Build Outputs
+node_modules/
+dist/
+dist-ssr/
+.vite/
+.turbo/
+coverage/
 *.local
 
-# Editor directories and files
+# Editor & OS Files
 .vscode/*
 !.vscode/extensions.json
-.idea
+.idea/
 .DS_Store
+Thumbs.db
+Desktop.ini
 *.suo
 *.ntvs*
 *.njsproj
 *.sln
 *.sw?
 
-# Environment
+# Environment & Secrets (never commit credentials)
 .env
-.env.local
-.env.*.local
+.env.*
 !.env.example
+client_secret*.json
+*.pem
+*.key
+dont access/
+
+# Supabase Local CLI Cache
+supabase/.temp/
+supabase/.branches/
+
+# Local security review notes
+/SECURITY.md

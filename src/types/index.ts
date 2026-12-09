@@ -133,6 +133,24 @@ export interface UserProfile {
   name: string;
   phone?: string;
   email?: string;
+  vendor_approved: boolean;
+  signup_complete: boolean;
+  notifications_opt_in: boolean;
+}
+
+export interface UserNotificationItem {
+  title: string;
+  body: string;
+  created_at: string;
+}
+
+export interface UserNotification {
+  id: number;
+  notification_id: string;
+  user_id: string;
+  read_at: string | null;
+  created_at: string;
+  notification: UserNotificationItem | UserNotificationItem[] | null;
 }
 
 export interface VendorAnalytics {

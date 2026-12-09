@@ -102,8 +102,8 @@ export const CartView: React.FC = () => {
                   }}
                   className="w-full px-4 py-3 border-b border-slate-100 flex items-center space-x-2 text-left hover:bg-slate-50"
                 >
-                  <Store className="w-4 h-4 text-brand-primary" />
-                  <span className="flex-1 text-sm font-extrabold text-brand-deep">{shop?.name}</span>
+                  <Store className="w-5 h-5 text-brand-primary flex-shrink-0" />
+                  <span className="flex-1 text-xl font-black leading-tight text-brand-deep">{shop?.name}</span>
                   <span className="text-xs font-bold text-slate-600">Subtotal {formatINR(shopSubtotal)}</span>
                 </button>
 

@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { X, Store, MapPin, Phone, Clock, Upload, CheckCircle2 } from 'lucide-react';
 import { compressImage } from '../../lib/imageCompressor';
+import { isSupabaseConfigured } from '../../lib/supabase';
 
 interface VendorSignupModalProps {
   isOpen: boolean;
@@ -25,40 +26,54 @@ export const VendorSignupModal: React.FC<VendorSignupModalProps> = ({ isOpen, on
     'https://images.unsplash.com/photo-1550009158-9ebf69173e03?w=800&auto=format&fit=crop&q=80'
   );
   const [isCompressing, setIsCompressing] = useState(false);
+  const [formError, setFormError] = useState('');
 
   if (!isOpen) return null;
 
   const handleLogoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    if (isSupabaseConfigured()) {
+      setFormError('Shop image uploads are disabled until server-side image validation is configured.');
+      e.target.value = '';
+      return;
+    }
     try {
       setIsCompressing(true);
       const compressed = await compressImage(file, 200 * 1024);
       setLogoUrl(compressed);
-    } catch (err) {
-      console.error(err);
+      setFormError('');
+    } catch {
+      setFormError('That image could not be processed. Choose another image.');
     } finally {
       setIsCompressing(false);
     }
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name.trim() || !phone.trim() || !address.trim()) return;
+    setFormError('');
+    if (!name.trim() || !phone.trim() || !address.trim()) {
+      setFormError('Enter the shop name, phone number, and address.');
+      return;
+    }
 
-    registerShop({
-      name: name.trim(),
-      category_id: categoryId,
-      locality_id: localityId,
-      address: address.trim(),
-      phone: phone.trim(),
-      whatsapp: (whatsapp || phone).replace(/\D/g, ''),
-      logo_url: logoUrl,
-      banner_url: bannerUrl,
-      timings: timings.trim()
-    });
-
-    onClose();
+    try {
+      await registerShop({
+        name: name.trim(),
+        category_id: categoryId,
+        locality_id: localityId,
+        address: address.trim(),
+        phone: phone.trim(),
+        whatsapp: (whatsapp || phone).replace(/\D/g, ''),
+        logo_url: logoUrl,
+        banner_url: bannerUrl,
+        timings: timings.trim()
+      });
+      onClose();
+    } catch (error) {
+      setFormError(error instanceof Error ? error.message : 'Shop registration could not be submitted.');
+    }
   };
 
   return (
@@ -177,7 +192,11 @@ export const VendorSignupModal: React.FC<VendorSignupModalProps> = ({ isOpen, on
           </div>
 
           {/* Shop Logo upload */}
-          <div>
+          {isSupabaseConfigured() ? (
+            <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-[11px] text-amber-900">
+              Shop photo uploads will be available after secure server-side image validation is configured.
+            </p>
+          ) : <div>
             <label className="block font-bold text-slate-700 mb-1">Shop Logo / Photo</label>
             <div className="flex items-center space-x-3">
               <img
@@ -199,12 +218,14 @@ export const VendorSignupModal: React.FC<VendorSignupModalProps> = ({ isOpen, on
                 />
               </label>
             </div>
-          </div>
+          </div>}
 
           <div className="pt-2">
+            {formError && <p role="alert" className="mb-3 rounded-lg bg-rose-50 p-3 text-xs text-rose-700">{formError}</p>}
             <button
               type="submit"
-              className="w-full py-3 bg-brand-primary hover:bg-brand-deep active:scale-95 text-white font-extrabold text-sm rounded-xl shadow-md transition-all"
+              disabled={isCompressing}
+              className="w-full py-3 bg-brand-primary hover:bg-brand-deep active:scale-95 text-white font-extrabold text-sm rounded-xl shadow-md transition-all disabled:opacity-60"
             >
               Submit Shop Registration
             </button>

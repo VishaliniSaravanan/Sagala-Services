@@ -115,27 +115,26 @@ export const ShopDetailView: React.FC = () => {
           </button>
         </div>
 
-        {/* Shop Logo & Title floating over banner bottom */}
-        <div className="absolute -bottom-8 left-4 right-4 flex items-end space-x-3 z-10">
+        <div className="absolute -bottom-7 left-4 z-10">
           <img
             src={shop.logo_url}
             alt={shop.name}
             className="w-16 h-16 rounded-2xl object-cover border-2 border-white shadow-lg bg-white"
           />
-          <div className="pb-1 text-white drop-shadow-md">
-            <h1 className="font-extrabold text-base leading-tight flex items-center space-x-1.5 text-white">
-              <span>{shop.name}</span>
-              {shop.is_verified && <CheckCircle2 className="w-4 h-4 text-sky-400 inline" />}
-            </h1>
-            <p className="text-xs text-blue-100 font-medium">
-              {language === 'ta' ? category?.name_ta : category?.name_en} • {locality?.name}
-            </p>
-          </div>
         </div>
       </div>
 
-      {/* Spacing for floating logo */}
+      {/* Shop name sits below the banner so it can stay large and readable */}
       <div className="h-10"></div>
+      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 mb-4">
+        <h1 className="font-black text-3xl leading-tight text-brand-deep flex items-start gap-2">
+          <span>{shop.name}</span>
+          {shop.is_verified && <CheckCircle2 className="w-6 h-6 text-sky-500 flex-shrink-0 mt-1" />}
+        </h1>
+        <p className="text-xs text-slate-500 font-medium mt-1">
+          {language === 'ta' ? category?.name_ta : category?.name_en} • {locality?.name}
+        </p>
+      </div>
 
       {/* Address & Timings Card */}
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 mb-4">
@@ -238,8 +237,11 @@ export const ShopDetailView: React.FC = () => {
                         alt={prod.name}
                         className="w-20 h-20 rounded-xl object-cover bg-slate-100 flex-shrink-0"
                       />
-                      <div className="flex-1">
-                        <h4 className="font-bold text-xs text-slate-800 leading-snug line-clamp-2">
+                      <div className="flex-1 min-w-0">
+                        <p className="font-black text-lg leading-tight text-brand-deep line-clamp-2">
+                          {shop.name}
+                        </p>
+                        <h4 className="font-bold text-xs text-slate-800 leading-snug line-clamp-2 mt-1">
                           {prod.name}
                         </h4>
                         {prod.description && (

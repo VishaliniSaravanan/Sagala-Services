@@ -36,7 +36,9 @@ sagala-service/
 │
 ├── schema.sql                       # Complete PostgreSQL schema, views, RLS & seed data
 ├── supabase/
-│   └── schema.sql                   # Supabase migration file
+│   ├── schema.sql                   # Supabase schema and seed data
+│   └── migrations/
+│       └── 20261129131000_security_hardening.sql
 │
 ├── src/
 │   ├── main.tsx                     # React application bootstrap

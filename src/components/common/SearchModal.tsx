@@ -307,10 +307,10 @@ export const SearchModal: React.FC = () => {
                   onClick={() => { setSelectedShopId(result.shop.id); setActiveTab('shop_detail'); }}
                   className="w-full p-3 flex items-center gap-2 border-b border-slate-100 text-left"
                 >
-                  <img src={result.shop.logo_url} alt="" className="w-8 h-8 rounded-lg object-cover" />
-                  <span className="flex-1">
-                    <span className="block text-xs font-bold text-brand-deep">{result.shop.name}</span>
-                    <span className="block text-[10px] text-slate-400">{result.category?.name_en || 'Shop product'}</span>
+                  <img src={result.shop.logo_url} alt="" className="w-12 h-12 rounded-xl object-cover flex-shrink-0" />
+                  <span className="flex-1 min-w-0">
+                    <span className="block text-xl font-black leading-tight text-brand-deep">{result.shop.name}</span>
+                    <span className="block text-[10px] text-slate-400 mt-0.5">{result.category?.name_en || 'Shop product'}</span>
                   </span>
                   <Store className="w-4 h-4 text-brand-primary" />
                 </button>

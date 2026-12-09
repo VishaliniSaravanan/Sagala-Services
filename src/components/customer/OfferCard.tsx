@@ -107,17 +107,17 @@ export const OfferCard: React.FC<OfferCardProps> = ({ offer }) => {
           onClick={handleShopClick}
           className="px-4 py-3 flex items-center justify-between cursor-pointer hover:bg-slate-50 transition-colors border-b border-slate-100"
         >
-          <div className="flex items-center space-x-2.5">
+          <div className="flex items-center space-x-3 min-w-0">
             <img
               src={shop.logo_url}
               alt={shop.name}
-              className="w-9 h-9 rounded-xl object-cover border border-slate-100"
+              className="w-12 h-12 rounded-xl object-cover border border-slate-100 flex-shrink-0"
             />
-            <div>
-              <h3 className="font-bold text-xs text-brand-deep tracking-tight flex items-center space-x-1">
-                <span>{shop.name}</span>
+            <div className="min-w-0">
+              <h3 className="font-black text-xl leading-tight text-brand-deep tracking-tight">
+                {shop.name}
               </h3>
-              <div className="flex items-center text-[11px] text-slate-500 space-x-1">
+              <div className="flex items-center text-[11px] text-slate-500 space-x-1 mt-0.5">
                 <MapPin className="w-3 h-3 text-brand-accent flex-shrink-0" />
                 <span className="truncate">{locality?.name || 'Madurai'}</span>
               </div>

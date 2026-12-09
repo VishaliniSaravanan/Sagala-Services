@@ -1,8 +1,18 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 
+const envDir = fs.existsSync(path.resolve(__dirname, '.env'))
+  ? __dirname
+  : fs.existsSync(path.resolve(__dirname, '..', '.env'))
+  ? path.resolve(__dirname, '..')
+  : __dirname;
+
 export default defineConfig({
+  envDir,
+  envPrefix: ['VITE_', 'NEXT_PUBLIC_'],
   server: {
     host: '0.0.0.0',
     allowedHosts: [
@@ -19,7 +29,7 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['favicon.ico', 'apple-touch-icon.png', 'pwa-192x192.png', 'pwa-512x512.png'],
+      includeAssets: ['favicon.ico', 'apple-touch-icon.png', 'pwa-192x192.png', 'pwa-512x512.png', 'push-sw.js'],
       manifest: {
         name: 'SAGALA SERVICE - Madurai Hyperlocal Offers',
         short_name: 'SAGALA',
@@ -45,6 +55,7 @@ export default defineConfig({
         ]
       },
       workbox: {
+        importScripts: ['/push-sw.js'],
         globPatterns: ['**/*.{js,css,html,ico,png,svg,webp}'],
         runtimeCaching: [
           {

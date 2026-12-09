@@ -27,10 +27,12 @@ import { OfferManagerModal } from './OfferManagerModal';
 import { ProductManagerModal } from './ProductManagerModal';
 import { VendorSignupModal } from './VendorSignupModal';
 import { formatINR, formatTimeLeft } from '../../lib/utils';
+import { isDemoMode } from '../../lib/supabase';
 import { Offer } from '../../types';
 
 export const VendorDashboard: React.FC = () => {
   const {
+    authUser,
     currentVendorShopId,
     setCurrentVendorShopId,
     shops,
@@ -42,6 +44,7 @@ export const VendorDashboard: React.FC = () => {
     toggleOfferActive
   } = useApp();
   const { t } = useLanguage();
+  const demoMode = isDemoMode();
 
   const [isOfferModalOpen, setIsOfferModalOpen] = useState(false);
   const [isProductModalOpen, setIsProductModalOpen] = useState(false);
@@ -49,7 +52,8 @@ export const VendorDashboard: React.FC = () => {
   const [isSignupOpen, setIsSignupOpen] = useState(false);
   const [editingOffer, setEditingOffer] = useState<Offer | null>(null);
 
-  const currentShop = shops.find((s) => s.id === currentVendorShopId) || shops[0];
+  const vendorShops = demoMode ? shops : shops.filter((s) => s.owner_id === authUser?.id);
+  const currentShop = vendorShops.find((s) => s.id === currentVendorShopId) || vendorShops[0];
   const analytics = getVendorAnalytics(currentShop?.id || '');
   const shopOffers = offers.filter((o) => o.shop_id === currentShop?.id);
   const shopProducts = products.filter((p) => p.shop_id === currentShop?.id);
@@ -63,6 +67,34 @@ export const VendorDashboard: React.FC = () => {
     setEditingOffer(null);
     setIsOfferModalOpen(true);
   };
+
+  if (!demoMode && !currentShop) {
+    return (
+      <div className="mx-auto max-w-xl px-4 py-10 pb-24">
+        <div className="rounded-2xl border border-slate-200 bg-white p-6 text-center shadow-card space-y-3">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-brand-light text-brand-primary">
+            <Store className="h-6 w-6" />
+          </div>
+          <h2 className="text-lg font-extrabold text-brand-deep">Register your Madurai shop</h2>
+          <p className="text-sm text-slate-600">
+            Your vendor account is approved. Add your shop profile to start posting offers and products.
+          </p>
+          <button
+            type="button"
+            onClick={() => setIsSignupOpen(true)}
+            className="inline-flex items-center gap-2 rounded-xl bg-brand-primary px-5 py-2.5 text-sm font-bold text-white hover:bg-brand-deep"
+          >
+            <UserPlus className="h-4 w-4" />
+            <span>Register Shop</span>
+          </button>
+        </div>
+        <VendorSignupModal
+          isOpen={isSignupOpen}
+          onClose={() => setIsSignupOpen(false)}
+        />
+      </div>
+    );
+  }
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-5 pb-24 sm:px-6 lg:px-8 space-y-5">
@@ -101,9 +133,9 @@ export const VendorDashboard: React.FC = () => {
             value={currentShop?.id}
             onChange={(e) => setCurrentVendorShopId(e.target.value)}
             className="w-full min-w-0 sm:w-auto sm:max-w-[220px] text-xs font-semibold bg-slate-50 border border-slate-200 rounded-lg p-1.5 text-slate-700 focus:outline-none"
-            title="Switch Vendor Shop Profile for Testing"
+            title="Switch Vendor Shop"
           >
-            {shops.map((s) => (
+            {vendorShops.map((s) => (
               <option key={s.id} value={s.id}>
                 {s.name} ({s.status})
               </option>

@@ -16,9 +16,51 @@ import { CategoryGrid } from './components/customer/CategoryGrid';
 import { ShopCard } from './components/customer/ShopCard';
 import { CartView } from './components/customer/CartView';
 import { OffersView } from './components/customer/OffersView';
+import { AuthModal, AuthModalMode } from './components/common/AuthModal';
+import { isDemoMode, supabase } from './lib/supabase';
 
 const MainLayout: React.FC = () => {
-  const { activeTab, selectedShopId, shops, filterCategory } = useApp();
+  const {
+    activeTab,
+    setActiveTab,
+    selectedShopId,
+    shops,
+    filterCategory,
+    dataError,
+    authUser,
+    authProfile,
+    authLoading
+  } = useApp();
+  const demoMode = isDemoMode();
+  const [authModalOpen, setAuthModalOpen] = React.useState(
+    () => window.location.hash.includes('type=recovery')
+  );
+  const [authModalMode, setAuthModalMode] = React.useState<AuthModalMode>(
+    () => window.location.hash.includes('type=recovery') ? 'updatePassword' : 'signin'
+  );
+
+  React.useEffect(() => {
+    if (!supabase) return;
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event) => {
+      if (event === 'PASSWORD_RECOVERY') {
+        setAuthModalMode('updatePassword');
+        setAuthModalOpen(true);
+      }
+    });
+    return () => subscription.unsubscribe();
+  }, []);
+
+  const openAuthModal = () => {
+    setAuthModalMode('signin');
+    setAuthModalOpen(true);
+  };
+
+  const closeAuthModal = () => {
+    if (authModalMode === 'updatePassword') {
+      window.history.replaceState(null, '', window.location.pathname);
+    }
+    setAuthModalOpen(false);
+  };
 
   const renderContent = () => {
     // 1. If viewing a specific shop page
@@ -68,13 +110,87 @@ const MainLayout: React.FC = () => {
         return <OffersView />;
 
       case 'vendor_dashboard':
+        if (!demoMode) {
+          if (authLoading) {
+            return <div className="p-8 text-center text-sm text-slate-500">Loading vendor access…</div>;
+          }
+          if (authProfile?.role !== 'vendor' || !authProfile.vendor_approved) {
+            return (
+              <div className="mx-auto max-w-lg px-4 py-10">
+                <div className="rounded-2xl border border-amber-200 bg-amber-50 p-6 text-center space-y-3">
+                  <h2 className="text-lg font-extrabold text-brand-deep">
+                    {authProfile?.role === 'vendor' ? 'Vendor approval pending' : 'Vendor access required'}
+                  </h2>
+                  <p className="text-sm text-slate-600">
+                    {authProfile?.role === 'vendor'
+                      ? 'Your vendor account is waiting for administrator approval.'
+                      : 'Sign in with an approved vendor account to manage shops and offers.'}
+                  </p>
+                  <div className="flex justify-center gap-2">
+                    {!authUser && (
+                      <button
+                        type="button"
+                        onClick={openAuthModal}
+                        className="rounded-xl bg-brand-primary px-4 py-2 text-sm font-bold text-white"
+                      >
+                        Sign in
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab('home')}
+                      className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-bold text-slate-700"
+                    >
+                      Back to feed
+                    </button>
+                  </div>
+                </div>
+              </div>
+            );
+          }
+        }
         return <VendorDashboard />;
 
       case 'admin_dashboard':
+        if (!demoMode) {
+          if (authLoading) {
+            return <div className="p-8 text-center text-sm text-slate-500">Loading administrator access…</div>;
+          }
+          if (authProfile?.role !== 'admin') {
+            return (
+              <div className="mx-auto max-w-lg px-4 py-10">
+                <div className="rounded-2xl border border-slate-200 bg-white p-6 text-center shadow-card space-y-3">
+                  <h2 className="text-lg font-extrabold text-brand-deep">Administrator access required</h2>
+                  <p className="text-sm text-slate-600">
+                    Sign in with an administrator account to open the SAGALA Admin Console.
+                  </p>
+                  <div className="flex justify-center gap-2">
+                    {!authUser && (
+                      <button
+                        type="button"
+                        onClick={openAuthModal}
+                        className="rounded-xl bg-brand-primary px-4 py-2 text-sm font-bold text-white"
+                      >
+                        Sign in
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab('home')}
+                      className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-bold text-slate-700"
+                    >
+                      Back to feed
+                    </button>
+                  </div>
+                </div>
+              </div>
+            );
+          }
+        }
         return <AdminDashboard />;
 
       case 'profile':
-        return <ProfileView />;
+        return <ProfileView onOpenAuth={openAuthModal} />;
 
       default:
         return <CustomerHomeFeed />;
@@ -84,7 +200,13 @@ const MainLayout: React.FC = () => {
   return (
     <div className="min-h-screen w-full overflow-x-hidden bg-[#F7F3EC] flex justify-center">
       <div className="w-full max-w-full lg:w-[calc(100%-6rem)] lg:ml-24 bg-[#FDFBF7] min-h-screen overflow-x-hidden shadow-2xl relative flex flex-col border-x border-[#182B49]/10">
-        <Header />
+        <Header onOpenAuth={openAuthModal} />
+        <AuthModal isOpen={authModalOpen} mode={authModalMode} onClose={closeAuthModal} />
+        {dataError && (
+          <div role="alert" className="mx-4 mt-3 rounded-xl bg-rose-50 p-3 text-sm text-rose-700">
+            {dataError}
+          </div>
+        )}
         <PwaInstallPrompt />
         <main className="flex-1 overflow-y-auto">{renderContent()}</main>
         <BottomNav />

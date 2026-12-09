@@ -19,6 +19,8 @@ import {
 } from 'lucide-react';
 import { exportVendorReportCsv } from './CsvExportModal';
 import { CategoryLocalityManager } from './CategoryLocalityManager';
+import { AdminNotificationsPanel } from './AdminNotificationsPanel';
+import { VendorApprovalsPanel } from './VendorApprovalsPanel';
 import { formatINR } from '../../lib/utils';
 import {
   BarChart,
@@ -78,7 +80,7 @@ export const AdminDashboard: React.FC = () => {
   return (
     <div className="mx-auto max-w-7xl px-4 py-5 pb-24 sm:px-6 lg:px-8 space-y-5">
       {/* Admin Header */}
-      <div className="bg-white rounded-2xl p-4 border border-slate-100 shadow-card flex items-center justify-between">
+      <div className="bg-white rounded-2xl p-4 border border-slate-100 shadow-card flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center space-x-2.5">
           <div className="w-12 h-12 rounded-xl bg-brand-deep text-white flex items-center justify-center font-bold shadow-md shadow-brand-deep/20">
             <Shield className="w-5 h-5" />
@@ -183,6 +185,12 @@ export const AdminDashboard: React.FC = () => {
             </BarChart>
           </ResponsiveContainer>
         </div>
+      </div>
+
+      {/* Vendor Approvals & Broadcast Notifications */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
+        <VendorApprovalsPanel />
+        <AdminNotificationsPanel />
       </div>
 
       {/* Pending Vendor Approvals Section */}

@@ -56,7 +56,7 @@ export const ProductCompareModal: React.FC = () => {
                   <div>
                     {/* Remove button */}
                     <div className="flex justify-between items-start mb-2">
-                      <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-blue-100 text-brand-primary">
+                      <span className="text-lg font-black leading-tight text-brand-deep line-clamp-2">
                         {shop?.name}
                       </span>
                       <button

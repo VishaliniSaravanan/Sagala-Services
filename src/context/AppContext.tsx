@@ -1,4 +1,5 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useRef } from 'react';
+import { User as SupabaseUser } from '@supabase/supabase-js';
 import {
   UserRole,
   ShopStatus,
@@ -11,7 +12,9 @@ import {
   Sale,
   CartItem,
   AnalyticsEvent,
-  VendorAnalytics
+  VendorAnalytics,
+  UserProfile,
+  UserNotification
 } from '../types';
 import {
   INITIAL_CATEGORIES,
@@ -24,12 +27,35 @@ import {
   INITIAL_EVENTS
 } from '../data/seedData';
 import { generateCouponCode } from '../lib/utils';
-import { supabase, isSupabaseConfigured } from '../lib/supabase';
+import { supabase, isDemoMode, isSupabaseConfigured } from '../lib/supabase';
 import { trackEvent } from '../lib/eventTracker';
+import { subscribeToPushNotifications } from '../lib/pushNotifications';
+
+const createUuid = (): string =>
+  typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+    ? crypto.randomUUID()
+    : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (char) => {
+        const r = Math.floor(Math.random() * 16);
+        const v = char === 'x' ? r : (r & 0x3) | 0x8;
+        return v.toString(16);
+      });
 
 interface AppContextType {
   role: UserRole;
   setRole: (role: UserRole) => void;
+  authUser: SupabaseUser | null;
+  authProfile: UserProfile | null;
+  authLoading: boolean;
+  authError: string | null;
+  dataError: string | null;
+  refreshAuthProfile: () => Promise<void>;
+  signOut: () => Promise<void>;
+  notifications: UserNotification[];
+  unreadNotificationsCount: number;
+  notificationsLoading: boolean;
+  notificationsError: string;
+  refreshNotifications: () => Promise<void>;
+  markNotificationRead: (row: UserNotification) => Promise<void>;
   activeTab: string;
   setActiveTab: (tab: string) => void;
   selectedShopId: string | null;
@@ -87,7 +113,7 @@ interface AppContextType {
   toggleOfferActive: (offerId: string) => void;
   addProduct: (productData: Omit<Product, 'id'>, variants: Omit<Variant, 'id' | 'product_id'>[]) => void;
   markSale: (couponCode: string, amount: number) => { success: boolean; message: string; sale?: Sale };
-  registerShop: (shopData: Omit<Shop, 'id' | 'status' | 'is_verified' | 'created_at'>) => void;
+  registerShop: (shopData: Omit<Shop, 'id' | 'status' | 'is_verified' | 'created_at'>) => Promise<void>;
   getVendorAnalytics: (shopId: string) => VendorAnalytics;
 
   // Admin Functions
@@ -103,10 +129,31 @@ interface AppContextType {
 const AppContext = createContext<AppContextType | null>(null);
 
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  // Current user role ('customer' | 'vendor' | 'admin')
-  const [role, setRole] = useState<UserRole>(() => {
-    return (localStorage.getItem('sagala_role') as UserRole) || 'customer';
+  const demoMode = isDemoMode();
+  const [role, setRoleState] = useState<UserRole>(() => {
+    if (!demoMode) return 'customer';
+    const savedRole = localStorage.getItem('sagala_role');
+    return savedRole === 'customer' || savedRole === 'vendor' || savedRole === 'admin'
+      ? savedRole
+      : 'customer';
   });
+  const [authUser, setAuthUser] = useState<SupabaseUser | null>(null);
+  const [authProfile, setAuthProfile] = useState<UserProfile | null>(null);
+  const [authLoading, setAuthLoading] = useState(isSupabaseConfigured());
+  const [authError, setAuthError] = useState<string | null>(null);
+  const [dataError, setDataError] = useState<string | null>(
+    () => !demoMode && !isSupabaseConfigured()
+      ? 'Supabase is not configured. Add the project URL and publishable key to enable live data.'
+      : null
+  );
+  const [notifications, setNotifications] = useState<UserNotification[]>([]);
+  const [notificationsLoading, setNotificationsLoading] = useState(false);
+  const [notificationsError, setNotificationsError] = useState('');
+  const profileRequests = useRef(new Map<string, Promise<void>>());
+
+  const setRole = (requestedRole: UserRole) => {
+    if (demoMode) setRoleState(requestedRole);
+  };
 
   const [activeTab, setActiveTab] = useState<string>('home');
   const [selectedShopId, setSelectedShopId] = useState<string | null>(null);
@@ -114,6 +161,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   // Core Data State (Initialized from localStorage or Seed Data with smart upgrade)
   const [categories, setCategories] = useState<Category[]>(() => {
+    if (!demoMode) return [];
     const saved = localStorage.getItem('sagala_categories');
     if (saved) {
       try {
@@ -125,11 +173,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   });
 
   const [localities, setLocalities] = useState<Locality[]>(() => {
+    if (!demoMode) return [];
     const saved = localStorage.getItem('sagala_localities');
     return saved ? JSON.parse(saved) : INITIAL_LOCALITIES;
   });
 
   const [shops, setShops] = useState<Shop[]>(() => {
+    if (!demoMode) return [];
     const saved = localStorage.getItem('sagala_shops');
     if (saved) {
       try {
@@ -141,6 +191,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   });
 
   const [products, setProducts] = useState<Product[]>(() => {
+    if (!demoMode) return [];
     const saved = localStorage.getItem('sagala_products');
     if (saved) {
       try {
@@ -152,6 +203,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   });
 
   const [variants, setVariants] = useState<Variant[]>(() => {
+    if (!demoMode) return [];
     const saved = localStorage.getItem('sagala_variants');
     if (saved) {
       try {
@@ -163,6 +215,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   });
 
   const [offers, setOffers] = useState<Offer[]>(() => {
+    if (!demoMode) return [];
     const saved = localStorage.getItem('sagala_offers');
     if (saved) {
       try {
@@ -174,6 +227,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   });
 
   const [sales, setSales] = useState<Sale[]>(() => {
+    if (!demoMode) return [];
     const saved = localStorage.getItem('sagala_sales');
     if (saved) {
       try {
@@ -185,6 +239,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   });
 
   const [events, setEvents] = useState<AnalyticsEvent[]>(() => {
+    if (!demoMode) return [];
     const saved = localStorage.getItem('sagala_events');
     return saved ? JSON.parse(saved) : INITIAL_EVENTS;
   });
@@ -198,6 +253,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   // Favourites State
   const [favourites, setFavourites] = useState<string[]>(() => {
+    if (!demoMode) return [];
     const saved = localStorage.getItem('sagala_favs');
     return saved ? JSON.parse(saved) : ['shop-1', 'shop-2'];
   });
@@ -220,43 +276,263 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   // Persist State Changes
   useEffect(() => {
-    localStorage.setItem('sagala_role', role);
+    if (demoMode) {
+      localStorage.setItem('sagala_role', role);
+    } else {
+      localStorage.removeItem('sagala_role');
+    }
   }, [role]);
 
   useEffect(() => {
-    localStorage.setItem('sagala_categories', JSON.stringify(categories));
+    if (!supabase) {
+      setAuthLoading(false);
+      return;
+    }
+
+    let active = true;
+    const client = supabase;
+    const loadProfile = (userId: string): Promise<void> => {
+      const currentRequest = profileRequests.current.get(userId);
+      if (currentRequest) return currentRequest;
+
+      const request = (async () => {
+        const { data, error } = await client
+          .from('profiles')
+          .select('id, role, name, phone, vendor_approved, signup_complete, notifications_opt_in')
+          .eq('id', userId)
+          .maybeSingle();
+
+        if (!active) return;
+        if (error || !data) {
+          setAuthError('Could not load your account details. Please refresh or sign in again.');
+          setAuthProfile(null);
+          setRoleState('customer');
+          return;
+        }
+
+        let pendingRole: 'customer' | 'vendor' = 'customer';
+        let pendingOptIn = false;
+        try {
+          const pending = sessionStorage.getItem('sagala_pending_signup');
+          if (pending) {
+            const parsed = JSON.parse(pending) as { role?: string; notificationsOptIn?: boolean };
+            if (parsed.role === 'vendor') pendingRole = 'vendor';
+            pendingOptIn = parsed.notificationsOptIn === true;
+          }
+        } catch {
+          sessionStorage.removeItem('sagala_pending_signup');
+        }
+
+        if (!data.signup_complete) {
+
+          const { error: completionError } = await client.rpc('complete_signup', {
+            p_role: pendingRole,
+            p_notifications_opt_in: pendingOptIn
+          });
+          if (!active) return;
+          if (completionError) {
+            setAuthError('Account setup could not be completed. Please sign out and try signing in again.');
+            setAuthProfile(data as UserProfile);
+            setRoleState('customer');
+            return;
+          }
+          sessionStorage.removeItem('sagala_pending_signup');
+
+          const { data: completedProfile, error: completedProfileError } = await client
+            .from('profiles')
+            .select('id, role, name, phone, vendor_approved, signup_complete, notifications_opt_in')
+            .eq('id', userId)
+            .single();
+          if (!active) return;
+          if (completedProfileError || !completedProfile) {
+            setAuthError('Your account was created, but its profile could not be loaded. Please refresh.');
+            return;
+          }
+          setAuthProfile(completedProfile as UserProfile);
+          setRoleState(completedProfile.role as UserRole);
+          setAuthError(null);
+          return;
+        }
+
+        sessionStorage.removeItem('sagala_pending_signup');
+        setAuthProfile(data as UserProfile);
+        setRoleState(data.role as UserRole);
+        setAuthError(null);
+      })().finally(() => {
+        profileRequests.current.delete(userId);
+        if (active) setAuthLoading(false);
+      });
+
+      profileRequests.current.set(userId, request);
+      return request;
+    };
+
+    const { data: { subscription } } = client.auth.onAuthStateChange((_event, session) => {
+      if (!active) return;
+      setAuthUser(session?.user ?? null);
+      setAuthError(null);
+      if (session?.user) {
+        setAuthLoading(true);
+        window.setTimeout(() => {
+          if (active) void loadProfile(session.user.id);
+        }, 0);
+      } else {
+        sessionStorage.removeItem('sagala_pending_signup');
+        setAuthProfile(null);
+        setAuthLoading(false);
+        setRoleState('customer');
+      }
+    });
+
+    return () => {
+      active = false;
+      subscription.unsubscribe();
+    };
+  }, []);
+
+  const refreshAuthProfile = async () => {
+    if (!supabase || !authUser) return;
+    const { data, error } = await supabase
+      .from('profiles')
+      .select('id, role, name, phone, vendor_approved, signup_complete, notifications_opt_in')
+      .eq('id', authUser.id)
+      .maybeSingle();
+    if (error || !data) {
+      setAuthError('Could not refresh your account details. Please try again.');
+      return;
+    }
+    setAuthProfile(data as UserProfile);
+    setRoleState(data.role as UserRole);
+    setAuthError(null);
+  };
+
+  const signOut = async () => {
+    if (!supabase) return;
+    const { error } = await supabase.auth.signOut();
+    if (error) throw new Error('Could not sign out. Please try again.');
+  };
+
+  const refreshNotifications = async () => {
+    if (!supabase || !authUser) {
+      setNotifications([]);
+      setNotificationsError('');
+      return;
+    }
+    setNotificationsLoading(true);
+    const { data, error } = await supabase
+      .from('user_notifications')
+      .select('id, notification_id, user_id, read_at, created_at, notification:notifications(title, body, created_at)')
+      .eq('user_id', authUser.id)
+      .order('created_at', { ascending: false })
+      .limit(20);
+    setNotificationsLoading(false);
+    if (error) {
+      setNotificationsError('Could not load notifications. Please try again later.');
+      return;
+    }
+    setNotificationsError('');
+    setNotifications((data || []) as UserNotification[]);
+  };
+
+  const markNotificationRead = async (row: UserNotification) => {
+    if (!supabase || !authUser || row.read_at) return;
+    const readAt = new Date().toISOString();
+    const { error } = await supabase
+      .from('user_notifications')
+      .update({ read_at: readAt })
+      .eq('id', row.id)
+      .eq('user_id', authUser.id);
+    if (error) {
+      setNotificationsError('Could not mark this notification as read.');
+      return;
+    }
+    setNotifications((rows) => rows.map((item) => (item.id === row.id ? { ...item, read_at: readAt } : item)));
+  };
+
+  const unreadNotificationsCount = notifications.filter((item) => !item.read_at).length;
+
+  useEffect(() => {
+    if (!supabase || !authUser) {
+      setNotifications([]);
+      setNotificationsError('');
+      return;
+    }
+
+    const client = supabase;
+    void refreshNotifications();
+
+    const channel = client
+      .channel(`user_notifications:${authUser.id}`)
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'user_notifications',
+          filter: `user_id=eq.${authUser.id}`
+        },
+        () => {
+          void refreshNotifications();
+        }
+      )
+      .subscribe();
+
+    return () => {
+      client.removeChannel(channel);
+    };
+  }, [authUser?.id]);
+
+  useEffect(() => {
+    if (
+      !authUser ||
+      !authProfile?.notifications_opt_in ||
+      !import.meta.env.VITE_VAPID_PUBLIC_KEY ||
+      typeof window === 'undefined' ||
+      !('Notification' in window) ||
+      Notification.permission !== 'granted'
+    ) {
+      return;
+    }
+
+    void subscribeToPushNotifications(authUser.id).catch(() => {
+      // In-app notifications stay active even when browser push fails.
+    });
+  }, [authUser?.id, authProfile?.notifications_opt_in]);
+
+  useEffect(() => {
+    if (demoMode) localStorage.setItem('sagala_categories', JSON.stringify(categories));
   }, [categories]);
 
   useEffect(() => {
-    localStorage.setItem('sagala_localities', JSON.stringify(localities));
+    if (demoMode) localStorage.setItem('sagala_localities', JSON.stringify(localities));
   }, [localities]);
 
   useEffect(() => {
-    localStorage.setItem('sagala_shops', JSON.stringify(shops));
+    if (demoMode) localStorage.setItem('sagala_shops', JSON.stringify(shops));
   }, [shops]);
 
   useEffect(() => {
-    localStorage.setItem('sagala_products', JSON.stringify(products));
+    if (demoMode) localStorage.setItem('sagala_products', JSON.stringify(products));
   }, [products]);
 
   useEffect(() => {
-    localStorage.setItem('sagala_variants', JSON.stringify(variants));
+    if (demoMode) localStorage.setItem('sagala_variants', JSON.stringify(variants));
   }, [variants]);
 
   useEffect(() => {
-    localStorage.setItem('sagala_offers', JSON.stringify(offers));
+    if (demoMode) localStorage.setItem('sagala_offers', JSON.stringify(offers));
   }, [offers]);
 
   useEffect(() => {
-    localStorage.setItem('sagala_sales', JSON.stringify(sales));
+    if (demoMode) localStorage.setItem('sagala_sales', JSON.stringify(sales));
   }, [sales]);
 
   useEffect(() => {
-    localStorage.setItem('sagala_events', JSON.stringify(events));
+    if (demoMode) localStorage.setItem('sagala_events', JSON.stringify(events));
   }, [events]);
 
   useEffect(() => {
-    localStorage.setItem('sagala_favs', JSON.stringify(favourites));
+    if (demoMode) localStorage.setItem('sagala_favs', JSON.stringify(favourites));
   }, [favourites]);
 
   useEffect(() => {
@@ -279,24 +555,69 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (!isSupabaseConfigured() || !supabase) return;
     const client = supabase;
 
-    // Load initial data from Supabase
+    // Load initial data from Supabase (and reload when auth/role changes)
     const loadSupabaseData = async () => {
       try {
-        const [catRes, locRes, shopRes, offRes] = await Promise.all([
+        const canReadMetrics =
+          authProfile?.role === 'admin' ||
+          (authProfile?.role === 'vendor' && authProfile?.vendor_approved);
+
+        const [catRes, locRes, shopRes, offRes, productRes, variantRes, favRes, salesRes, eventsRes] = await Promise.all([
           client.from('categories').select('*'),
           client.from('localities').select('*'),
           client.from('shops').select('*'),
-          client.from('offers').select('*')
+          client.from('offers').select('*'),
+          client.from('products').select('*'),
+          client.from('variants').select('*'),
+          authUser
+            ? client.from('favourites').select('shop_id').eq('user_id', authUser.id)
+            : Promise.resolve({ data: null, error: null }),
+          canReadMetrics
+            ? client.from('sales').select('*')
+            : Promise.resolve({ data: [], error: null }),
+          canReadMetrics
+            ? client.from('events').select('*').order('created_at', { ascending: false }).limit(500)
+            : Promise.resolve({ data: [], error: null })
         ]);
-        if (catRes.data?.length) setCategories(catRes.data);
-        if (locRes.data?.length) setLocalities(locRes.data);
-        if (shopRes.data?.length) setShops(shopRes.data);
-        if (offRes.data?.length) setOffers(offRes.data);
-      } catch (err) {
-        console.warn('Using local store, Supabase sync:', err);
+        const queryError = [catRes, locRes, shopRes, offRes, productRes, variantRes].find((result) => result.error);
+        if (queryError?.error) {
+          setDataError('Live data could not be loaded. Check the Supabase schema and access policies.');
+          return;
+        }
+        setCategories(catRes.data || []);
+        setLocalities(locRes.data || []);
+        const loadedShops = (shopRes.data || []) as Shop[];
+        setShops(loadedShops);
+        if (authUser) {
+          const ownShops = loadedShops.filter((s) => s.owner_id === authUser.id);
+          if (ownShops.length > 0 && !ownShops.some((s) => s.id === currentVendorShopId)) {
+            setCurrentVendorShopId(ownShops[0].id);
+          }
+        }
+        setOffers(offRes.data || []);
+        setProducts(productRes.data || []);
+        setVariants(variantRes.data || []);
+        if (authUser && !favRes.error && favRes.data) {
+          setFavourites(favRes.data.map((row: { shop_id: string }) => row.shop_id));
+        } else if (!authUser) {
+          setFavourites([]);
+        }
+        if (!salesRes.error && salesRes.data) {
+          setSales(salesRes.data as Sale[]);
+        } else if (!canReadMetrics) {
+          setSales([]);
+        }
+        if (!eventsRes.error && eventsRes.data) {
+          setEvents(eventsRes.data as AnalyticsEvent[]);
+        } else if (!canReadMetrics) {
+          setEvents([]);
+        }
+        setDataError(null);
+      } catch {
+        setDataError('Live data could not be loaded. Check your connection and Supabase configuration.');
       }
     };
-    loadSupabaseData();
+    void loadSupabaseData();
 
     // Subscribe to live offers updates
     const channel = client
@@ -317,21 +638,33 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return () => {
       client.removeChannel(channel);
     };
-  }, []);
+  }, [authUser?.id, authProfile?.role, authProfile?.vendor_approved]);
 
   // Favourites Toggle
   const toggleFavourite = (shopId: string) => {
-    setFavourites((prev) => {
-      const exists = prev.includes(shopId);
-      const next = exists ? prev.filter((id) => id !== shopId) : [...prev, shopId];
-      if (!exists) {
-        trackEvent({
-          eventType: 'favourite_add',
-          shopId
-        });
+    const exists = favourites.includes(shopId);
+    setFavourites((prev) =>
+      exists ? prev.filter((id) => id !== shopId) : [...prev, shopId]
+    );
+    if (!exists) {
+      trackEvent({
+        eventType: 'favourite_add',
+        shopId
+      });
+    }
+    if (isSupabaseConfigured() && supabase && authUser) {
+      if (exists) {
+        void supabase
+          .from('favourites')
+          .delete()
+          .eq('user_id', authUser.id)
+          .eq('shop_id', shopId);
+      } else {
+        void supabase
+          .from('favourites')
+          .insert({ user_id: authUser.id, shop_id: shopId });
       }
-      return next;
-    });
+    }
   };
 
   const isFavourite = (shopId: string) => favourites.includes(shopId);
@@ -391,7 +724,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const couponCode = generateCouponCode();
     const newOffer: Offer = {
       ...offerData,
-      id: 'off-' + Date.now().toString(36),
+      id: createUuid(),
       coupon_code: couponCode,
       created_at: new Date().toISOString()
     };
@@ -419,11 +752,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const toggleOfferActive = (offerId: string) => {
+    const target = offers.find((off) => off.id === offerId);
+    if (!target) return;
+    const nextActive = !target.is_active;
     setOffers((prev) =>
       prev.map((off) =>
-        off.id === offerId ? { ...off, is_active: !off.is_active } : off
+        off.id === offerId ? { ...off, is_active: nextActive } : off
       )
     );
+    if (isSupabaseConfigured() && supabase) {
+      supabase.from('offers').update({ is_active: nextActive }).eq('id', offerId).then();
+    }
   };
 
   // Vendor: Add Product with Variants
@@ -431,16 +770,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     productData: Omit<Product, 'id'>,
     newVariants: Omit<Variant, 'id' | 'product_id'>[]
   ) => {
-    const productId = 'prod-' + Date.now().toString(36);
+    const productId = createUuid();
     const createdProduct: Product = {
       ...productData,
       id: productId,
       created_at: new Date().toISOString()
     };
 
-    const createdVariants: Variant[] = newVariants.map((v, i) => ({
+    const createdVariants: Variant[] = newVariants.map((v) => ({
       ...v,
-      id: `var-${Date.now().toString(36)}-${i}`,
+      id: createUuid(),
       product_id: productId,
       created_at: new Date().toISOString()
     }));
@@ -470,7 +809,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
     const saleAmount = amount > 0 ? amount : matchedOffer.offer_price;
     const newSale: Sale = {
-      id: 'sale-' + Date.now().toString(36),
+      id: createUuid(),
       offer_id: matchedOffer.id,
       shop_id: matchedOffer.shop_id,
       coupon_code: matchedOffer.coupon_code,
@@ -492,7 +831,32 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   // Vendor: Simple Signup / Register Shop
-  const registerShop = (shopData: Omit<Shop, 'id' | 'status' | 'is_verified' | 'created_at'>) => {
+  const registerShop = async (shopData: Omit<Shop, 'id' | 'status' | 'is_verified' | 'created_at'>) => {
+    if (isSupabaseConfigured()) {
+      if (!supabase || !authUser || authProfile?.role !== 'vendor' || !authProfile.vendor_approved) {
+        throw new Error('An approved vendor account is required to register a shop.');
+      }
+
+      const { data, error } = await supabase
+        .from('shops')
+        .insert({
+          ...shopData,
+          owner_id: authUser.id,
+          status: 'pending',
+          is_verified: false
+        })
+        .select('*')
+        .single();
+      if (error || !data) {
+        throw new Error('Shop registration could not be submitted. Please check the details and try again.');
+      }
+      setShops((prev) => [data as Shop, ...prev]);
+      setCurrentVendorShopId(data.id);
+      setSelectedShopId(null);
+      setActiveTab('vendor_dashboard');
+      return;
+    }
+
     const newShopId = 'shop-' + Date.now().toString(36);
     const newShop: Shop = {
       ...shopData,
@@ -506,9 +870,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setRole('vendor');
     setActiveTab('vendor_dashboard');
 
-    if (isSupabaseConfigured() && supabase) {
-      supabase.from('shops').insert(newShop).then();
-    }
   };
 
   // Vendor Analytics Computation
@@ -547,11 +908,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   // Admin: Update Shop Status
   const updateShopStatus = (shopId: string, status: ShopStatus) => {
+    const isVerified = status === 'approved';
     setShops((prev) =>
-      prev.map((s) => (s.id === shopId ? { ...s, status, is_verified: status === 'approved' } : s))
+      prev.map((s) => (s.id === shopId ? { ...s, status, is_verified: isVerified } : s))
     );
     if (isSupabaseConfigured() && supabase) {
-      supabase.from('shops').update({ status }).eq('id', shopId).then();
+      supabase.from('shops').update({ status, is_verified: isVerified }).eq('id', shopId).then();
     }
   };
 
@@ -572,7 +934,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const addCategory = (cat: Omit<Category, 'id'>) => {
     const newCat: Category = {
       ...cat,
-      id: 'cat-' + Date.now().toString(36)
+      id: createUuid()
     };
     setCategories((prev) => [...prev, newCat]);
     if (isSupabaseConfigured() && supabase) {
@@ -600,7 +962,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const addLocality = (loc: Omit<Locality, 'id'>) => {
     const newLoc: Locality = {
       ...loc,
-      id: 'loc-' + Date.now().toString(36)
+      id: createUuid()
     };
     setLocalities((prev) => [...prev, newLoc]);
     if (isSupabaseConfigured() && supabase) {
@@ -620,6 +982,19 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       value={{
         role,
         setRole,
+        authUser,
+        authProfile,
+        authLoading,
+        authError,
+        dataError,
+        refreshAuthProfile,
+        signOut,
+        notifications,
+        unreadNotificationsCount,
+        notificationsLoading,
+        notificationsError,
+        refreshNotifications,
+        markNotificationRead,
         activeTab,
         setActiveTab,
         selectedShopId,
