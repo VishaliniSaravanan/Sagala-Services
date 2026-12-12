@@ -68,7 +68,7 @@
 - [ ] Test customer sign-up / Google login, password reset, and favourites persistence against live Supabase.
 - [ ] Test vendor sign-up → admin approval in `AdminDashboard` → shop registration → offer/product creation.
 - [ ] Test notifications with opted-in and opted-out accounts across `customers`, `vendors`, and `everyone` audiences (both in-app inbox and browser Web Push).
-- [ ] Set `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`, `VITE_VAPID_PUBLIC_KEY`, and `VITE_TURNSTILE_SITE_KEY` in your hosting provider (Render / Cloudflare Pages / Vercel) and deploy.
+- [ ] Set `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `VITE_VAPID_PUBLIC_KEY`, and `VITE_TURNSTILE_SITE_KEY` in your hosting provider (Render / Cloudflare Pages / Vercel) and deploy.
 
 ### 4. Future Phase 2 Items (Not Built Yet)
 - [ ] Server-side image validation & Supabase Storage upload policies for shop/offer/product images.

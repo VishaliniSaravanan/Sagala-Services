@@ -114,12 +114,12 @@ Replace the example email with the exact account email. Confirm the query change
      ```
    - Paste your keys:
      ```env
-     VITE_SUPABASE_URL=https://your-project-id.supabase.co
-     VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_...
      VITE_VAPID_PUBLIC_KEY=your-public-vapid-key
      VITE_TURNSTILE_SITE_KEY=your-turnstile-site-key
+     NEXT_PUBLIC_SUPABASE_URL=https://your-project-id.supabase.co
+     NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_...
      ```
-   Existing deployments using `VITE_SUPABASE_ANON_KEY` continue to work, but use the publishable key for new setups. The anon key is not a secret, but it is the legacy key format.
+   Existing deployments using `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`, or `VITE_SUPABASE_ANON_KEY` continue to work as fallbacks, but `.env.example` uses `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` with the publishable key for new setups. The anon key is not a secret, but it is the legacy key format.
 
 ---
 
@@ -152,8 +152,8 @@ Replace the example email with the exact account email. Confirm the query change
    - **Build command**: `npm run build`
    - **Build output directory**: `dist`
 5. Click **Environment variables (advanced)**:
-   - Add `VITE_SUPABASE_URL` = your Supabase URL
-   - Add `VITE_SUPABASE_PUBLISHABLE_KEY` = your Supabase publishable key
+   - Add `NEXT_PUBLIC_SUPABASE_URL` = your Supabase URL
+   - Add `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` = your Supabase publishable key
    - Add `VITE_VAPID_PUBLIC_KEY` = your VAPID public key
    - Add `VITE_TURNSTILE_SITE_KEY` = your Turnstile site key
 6. Click **Save and Deploy**. Your website is live worldwide with free SSL (e.g. `https://sagala-service.pages.dev`)!
@@ -161,5 +161,5 @@ Replace the example email with the exact account email. Confirm the query change
 ### Option B: Vercel
 1. Go to [vercel.com](https://vercel.com) and click **Add New...** → **Project**.
 2. Import your `sagala-service` repository.
-3. Add `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`, `VITE_VAPID_PUBLIC_KEY`, and `VITE_TURNSTILE_SITE_KEY`.
+3. Add `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `VITE_VAPID_PUBLIC_KEY`, and `VITE_TURNSTILE_SITE_KEY`.
 4. Click **Deploy**. Your live app is ready in under 60 seconds!

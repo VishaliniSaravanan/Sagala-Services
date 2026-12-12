@@ -1,15 +1,17 @@
 // Supabase Client with graceful fallback mode
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 
-const supabaseUrl =
-  import.meta.env.VITE_SUPABASE_URL ||
+const supabaseUrl = (
   import.meta.env.NEXT_PUBLIC_SUPABASE_URL ||
-  '';
-const supabaseApiKey =
-  import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY ||
+  import.meta.env.VITE_SUPABASE_URL ||
+  ''
+).trim();
+const supabaseApiKey = (
   import.meta.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ||
+  import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY ||
   import.meta.env.VITE_SUPABASE_ANON_KEY ||
-  '';
+  ''
+).trim();
 
 export const isSupabaseConfigured = (): boolean => {
   return Boolean(
