@@ -180,13 +180,13 @@ STABLE
 SECURITY DEFINER
 SET search_path = ''
 AS $$
-  SELECT EXISTS (
+  SELECT auth.uid() IS NOT NULL AND EXISTS (
     SELECT 1 FROM public.profiles
     WHERE id = auth.uid() AND role = 'admin'
   );
 $$;
-REVOKE ALL ON FUNCTION public.is_current_user_admin() FROM PUBLIC, anon;
-GRANT EXECUTE ON FUNCTION public.is_current_user_admin() TO authenticated;
+REVOKE ALL ON FUNCTION public.is_current_user_admin() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.is_current_user_admin() TO anon, authenticated;
 
 CREATE OR REPLACE FUNCTION public.is_approved_vendor()
 RETURNS boolean
@@ -443,20 +443,24 @@ GRANT UPDATE (notifications_opt_in) ON TABLE public.profiles TO authenticated;
 
 -- Categories & Localities: public read, admin modify
 CREATE POLICY "Public read categories" ON categories FOR SELECT USING (true);
-CREATE POLICY "Admin modify categories" ON categories FOR ALL USING (
-  EXISTS (SELECT 1 FROM profiles WHERE id = auth.uid() AND role = 'admin')
+CREATE POLICY "Admin modify categories" ON categories FOR ALL TO authenticated USING (
+  public.is_current_user_admin()
+) WITH CHECK (
+  public.is_current_user_admin()
 );
 
 CREATE POLICY "Public read localities" ON localities FOR SELECT USING (true);
-CREATE POLICY "Admin modify localities" ON localities FOR ALL USING (
-  EXISTS (SELECT 1 FROM profiles WHERE id = auth.uid() AND role = 'admin')
+CREATE POLICY "Admin modify localities" ON localities FOR ALL TO authenticated USING (
+  public.is_current_user_admin()
+) WITH CHECK (
+  public.is_current_user_admin()
 );
 
 -- Shops: public reads approved shops; vendors read/edit own; admin edits all
-CREATE POLICY "Public read approved shops" ON shops FOR SELECT USING (
+CREATE POLICY "Public read approved shops" ON shops FOR SELECT TO anon, authenticated USING (
   status = 'approved' OR 
   owner_id = auth.uid() OR
-  EXISTS (SELECT 1 FROM profiles WHERE id = auth.uid() AND role = 'admin')
+  public.is_current_user_admin()
 );
 CREATE POLICY "Vendors create shops" ON shops FOR INSERT TO authenticated
  WITH CHECK (
@@ -505,14 +509,14 @@ CREATE TRIGGER prevent_non_admin_shop_control_changes
   BEFORE UPDATE OF owner_id, status, is_verified ON public.shops
   FOR EACH ROW
   EXECUTE FUNCTION public.prevent_non_admin_shop_control_changes();
-CREATE POLICY "Admin delete shops" ON shops FOR DELETE USING (
-  EXISTS (SELECT 1 FROM profiles WHERE id = auth.uid() AND role = 'admin')
+CREATE POLICY "Admin delete shops" ON shops FOR DELETE TO authenticated USING (
+  public.is_current_user_admin()
 );
 
 -- Products & Variants: public read for approved shops; vendor manage own
-CREATE POLICY "Public read products" ON products FOR SELECT USING (
+CREATE POLICY "Public read products" ON products FOR SELECT TO anon, authenticated USING (
   EXISTS (SELECT 1 FROM shops WHERE shops.id = products.shop_id AND (shops.status = 'approved' OR shops.owner_id = auth.uid())) OR
-  EXISTS (SELECT 1 FROM profiles WHERE id = auth.uid() AND role = 'admin')
+  public.is_current_user_admin()
 );
 CREATE POLICY "Vendors manage products" ON products FOR ALL TO authenticated
   USING (
@@ -538,7 +542,7 @@ CREATE POLICY "Public read variants" ON variants FOR SELECT TO anon, authenticat
       AND (
         shops.status = 'approved'
         OR shops.owner_id = auth.uid()
-        OR EXISTS (SELECT 1 FROM profiles WHERE id = auth.uid() AND role = 'admin')
+        OR public.is_current_user_admin()
       )
   )
 );
@@ -565,10 +569,10 @@ CREATE POLICY "Vendors manage variants" ON variants FOR ALL TO authenticated
   );
 
 -- Offers: public read active offers for approved shops; vendor manage own; admin manage all
-CREATE POLICY "Public read active offers" ON offers FOR SELECT USING (
+CREATE POLICY "Public read active offers" ON offers FOR SELECT TO anon, authenticated USING (
   (is_active = true AND ends_at > NOW() AND EXISTS (SELECT 1 FROM shops WHERE shops.id = offers.shop_id AND shops.status = 'approved')) OR
   EXISTS (SELECT 1 FROM shops WHERE shops.id = offers.shop_id AND shops.owner_id = auth.uid()) OR
-  EXISTS (SELECT 1 FROM profiles WHERE id = auth.uid() AND role = 'admin')
+  public.is_current_user_admin()
 );
 CREATE POLICY "Vendors manage own offers" ON offers FOR ALL TO authenticated
   USING (
