@@ -650,6 +650,42 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.notifications,
   TO service_role;
 GRANT USAGE, SELECT ON SEQUENCE public.user_notifications_id_seq TO service_role;
 
+GRANT USAGE ON SCHEMA public TO anon, authenticated, service_role;
+GRANT SELECT ON TABLE
+  public.categories,
+  public.localities,
+  public.shops,
+  public.products,
+  public.variants,
+  public.offers
+  TO anon, authenticated;
+GRANT INSERT, UPDATE, DELETE ON TABLE
+  public.categories,
+  public.localities,
+  public.shops,
+  public.products,
+  public.variants,
+  public.offers
+  TO authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE
+  public.favourites,
+  public.sales
+  TO authenticated;
+GRANT INSERT ON TABLE public.events TO anon, authenticated;
+GRANT SELECT ON TABLE public.events TO authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE
+  public.profiles,
+  public.categories,
+  public.localities,
+  public.shops,
+  public.products,
+  public.variants,
+  public.offers,
+  public.favourites,
+  public.events,
+  public.sales
+  TO service_role;
+
 -- ══════════════════════════════════════════════════════════════
 -- SEED DATA (MADURAI HYPERLOCAL ECOSYSTEM)
 -- ══════════════════════════════════════════════════════════════
